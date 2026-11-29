@@ -5,6 +5,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
@@ -83,7 +85,12 @@ class InsertService : AccessibilityService() {
         if (bestScore < 0.6 || bestPkg == null) return null
         val launch = packageManager.getLaunchIntentForPackage(bestPkg) ?: return null
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val pkg = bestPkg
         startActivity(launch)
+        Handler(Looper.getMainLooper()).postDelayed({
+            val cur = rootInActiveWindow?.packageName?.toString()
+            if (cur != pkg) Bus.status?.invoke("Система не пустила «$bestLabel» зі фону. Дозволь «Поверх інших вікон» (кнопка 3) і спливаючі вікна у фоні")
+        }, 2000)
         return bestLabel
     }
 }

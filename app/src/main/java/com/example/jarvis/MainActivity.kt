@@ -3,6 +3,7 @@ package com.example.jarvis
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Button
@@ -29,7 +30,13 @@ class MainActivity : Activity() {
             text = "Стоп"
             setOnClickListener { stopService(Intent(this@MainActivity, VoiceService::class.java)); status.text = "Зупинено" }
         }
-        listOf(b1, b2, b3, status).forEach { root.addView(it) }
+        val b4 = Button(this).apply {
+            text = "3. Дозволити «Поверх інших вікон»"
+            setOnClickListener {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            }
+        }
+        listOf(b1, b4, b2, b3, status).forEach { root.addView(it) }
         setContentView(root)
         Bus.status = { m -> runOnUiThread { status.text = m } }
     }
