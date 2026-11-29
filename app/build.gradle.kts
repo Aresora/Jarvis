@@ -12,6 +12,14 @@ android {
         versionCode = 1
         versionName = "0.1"
     }
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("jarvis.keystore")
+            storePassword = "jarvis123"
+            keyAlias = "jarvis"
+            keyPassword = "jarvis123"
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
