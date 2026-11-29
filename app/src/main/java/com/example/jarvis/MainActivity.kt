@@ -23,12 +23,26 @@ class MainActivity : Activity() {
             setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         }
         val b2 = Button(this).apply {
-            text = "2. Старт"
-            setOnClickListener { startForegroundService(Intent(this@MainActivity, VoiceService::class.java)) }
+            text = "2. Старт (Vosk, офлайн)"
+            setOnClickListener {
+                stopService(Intent(this@MainActivity, GoogleVoiceService::class.java))
+                startForegroundService(Intent(this@MainActivity, VoiceService::class.java))
+            }
+        }
+        val b2g = Button(this).apply {
+            text = "2. Старт (Google, краще розуміє)"
+            setOnClickListener {
+                stopService(Intent(this@MainActivity, VoiceService::class.java))
+                startForegroundService(Intent(this@MainActivity, GoogleVoiceService::class.java))
+            }
         }
         val b3 = Button(this).apply {
             text = "Стоп"
-            setOnClickListener { stopService(Intent(this@MainActivity, VoiceService::class.java)); status.text = "Зупинено" }
+            setOnClickListener {
+                stopService(Intent(this@MainActivity, VoiceService::class.java))
+                stopService(Intent(this@MainActivity, GoogleVoiceService::class.java))
+                status.text = "Зупинено"
+            }
         }
         val b4 = Button(this).apply {
             text = "3. Дозволити «Поверх інших вікон»"
@@ -36,7 +50,7 @@ class MainActivity : Activity() {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             }
         }
-        listOf(b1, b4, b2, b3, status).forEach { root.addView(it) }
+        listOf(b1, b4, b2g, b2, b3, status).forEach { root.addView(it) }
         setContentView(root)
         Bus.status = { m -> runOnUiThread { status.text = m } }
     }
