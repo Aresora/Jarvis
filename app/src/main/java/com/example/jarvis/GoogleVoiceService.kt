@@ -1,6 +1,7 @@
 package com.example.jarvis
 
 import android.app.*
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Handler
@@ -15,6 +16,7 @@ class GoogleVoiceService : Service(), RecognitionListener {
     private var rec: SpeechRecognizer? = null
     private val h = Handler(Looper.getMainLooper())
     private var running = false
+    private var errors = 0
 
     override fun onBind(i: Intent?): IBinder? = null
 
@@ -39,7 +41,12 @@ class GoogleVoiceService : Service(), RecognitionListener {
             return
         }
         rec?.destroy()
-        rec = SpeechRecognizer.createSpeechRecognizer(this).also { it.setRecognitionListener(this) }
+        val gPkg = "com.google.android.googlequicksearchbox"
+        val hasGoogle = try { packageManager.getPackageInfo(gPkg, 0); true } catch (e: Exception) { false }
+        rec = (if (hasGoogle)
+            SpeechRecognizer.createSpeechRecognizer(this,
+                ComponentName(gPkg, "com.google.android.voicesearch.serviceapi.GoogleRecognitionService"))
+        else SpeechRecognizer.createSpeechRecognizer(this)).also { it.setRecognitionListener(this) }
         listen()
     }
 
@@ -48,23 +55,36 @@ class GoogleVoiceService : Service(), RecognitionListener {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "uk-UA")
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
         }
         rec?.startListening(intent)
     }
 
     override fun onResults(r: Bundle?) {
+        errors = 0
         r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { Commands.handle(it) }
         h.postDelayed({ listen() }, 300)
     }
 
     override fun onError(e: Int) {
-        // тиша / нічого не розпізнано: просто слухаємо далі
         if (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-            h.postDelayed({ listen() }, 300)
+            h.postDelayed({ listen() }, 300)  // просто тиша
+            return
+        }
+        errors++
+        val reason = when (e) {
+            12, 13 -> "мова недоступна: перевір інтернет або завантаж українську в налаштуваннях Google"
+            9 -> "немає дозволу на мікрофон"
+            2, 1 -> "проблема з мережею, перевір інтернет"
+            else -> "код $e"
+        }
+        if (errors >= 4 || e == 9 || e == 12 || e == 13) {
+            running = false
+            Bus.status?.invoke("Google зупинено: $reason")
+            stopSelf()
         } else {
-            Bus.status?.invoke("Google: помилка $e, перезапускаю")
+            Bus.status?.invoke("Google: $reason, пробую ще раз")
             h.postDelayed({ begin() }, 1200)
         }
     }
