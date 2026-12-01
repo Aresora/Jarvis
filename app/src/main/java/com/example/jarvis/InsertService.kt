@@ -150,7 +150,7 @@ class InsertService : AccessibilityService() {
         if (!launch(li)) return null
         Handler(Looper.getMainLooper()).postDelayed({
             val cur = rootInActiveWindow?.packageName?.toString()
-            if (cur != pkg) Bus.status?.invoke("Система не пустила «$bestLabel» зі фону. Дозволь «Поверх інших вікон» (кнопка 3) і спливаючі вікна у фоні")
+            if (cur != pkg) Bus.status("Система не пустила «$bestLabel» зі фону. Дозволь «Поверх інших вікон» (кнопка 3) і спливаючі вікна у фоні")
         }, 2500)
         return bestLabel
     }

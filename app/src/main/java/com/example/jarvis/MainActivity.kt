@@ -13,10 +13,11 @@ import android.widget.TextView
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
+    private val onStatus: (String) -> Unit = { m -> runOnUiThread { status.text = m } }
 
-    private fun btn(label: String, onClick: () -> Unit) = Button(this).apply {
+    private fun btn(label: String, onClick: (Button) -> Unit) = Button(this).apply {
         text = label
-        setOnClickListener { onClick() }
+        setOnClickListener { onClick(this) }
     }
 
     override fun onCreate(s: Bundle?) {
@@ -25,8 +26,10 @@ class MainActivity : Activity() {
             Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS,
             Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE
         ), 1)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(40, 80, 40, 40) }
-        status = TextView(this).apply { text = "Готово. Спершу налаштуй дозволи (кнопки 1, 3, 4)."; textSize = 17f; setPadding(0, 0, 0, 24) }
+        Jarvis.init(applicationContext)
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(40, 60, 40, 40) }
+        root.addView(JarvisPanel(this, 200))
+        status = TextView(this).apply { text = "Готово. Налаштуй дозволи (кнопки 1, 3, 4) і натисни Старт."; textSize = 16f; setPadding(0, 24, 0, 24) }
         root.addView(status)
         root.addView(btn("1. Ввімкнути «Спеціальні можливості»") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -50,6 +53,15 @@ class MainActivity : Activity() {
             stopService(Intent(this, GoogleVoiceService::class.java))
             status.text = "Зупинено"
         })
+        root.addView(btn("Перевірити голос Джарвіса") {
+            Jarvis.enabled = true
+            Jarvis.speak("Добрий день, сер. Усі системи в нормі.")
+        })
+        root.addView(btn(if (Overlay.enabled(this)) "Кільце поверх екрана: увімкнено" else "Кільце поверх екрана: вимкнено") { b ->
+            val v = !Overlay.enabled(this)
+            Overlay.setEnabled(this, v)
+            b.text = if (v) "Кільце поверх екрана: увімкнено (діє з наступного Старту)" else "Кільце поверх екрана: вимкнено"
+        })
         root.addView(TextView(this).apply {
             textSize = 14f
             setPadding(0, 32, 0, 0)
@@ -69,9 +81,15 @@ class MainActivity : Activity() {
 • таймер на 5 хвилин, будильник на 7:30
 • подзвони … (з контактів)
 • знайди … (пошук в інтернеті)
+• без голосу / з голосом
 • вимкнися (зупинити прослуховування)"""
         })
         setContentView(ScrollView(this).apply { addView(root) })
-        Bus.status = { m -> runOnUiThread { status.text = m } }
+        Bus.statusL.add(onStatus)
+    }
+
+    override fun onDestroy() {
+        Bus.statusL.remove(onStatus)
+        super.onDestroy()
     }
 }

@@ -22,13 +22,20 @@ object Commands {
     private const val NEED = "Увімкни Jarvis у «Спеціальних можливостях»"
 
     fun handle(cands: List<String>) {
+        if (Jarvis.busy()) return
         val list = cands.map { clean(it) }.filter { it.isNotEmpty() }
         if (list.isEmpty()) return
         for (t in list) {
             val r = try { exec(t) } catch (e: Exception) { "Помилка: ${e.message}" }
-            if (r != null) { Bus.status?.invoke(r); buzz(); return }
+            if (r != null) {
+                Bus.status(r)
+                Bus.reply(r)
+                if (r != NEED) Jarvis.respond(r)
+                buzz()
+                return
+            }
         }
-        Bus.status?.invoke("Почув: ${list[0]}")
+        Bus.status("Почув: ${list[0]}")
     }
 
     private fun clean(raw: String): String {
@@ -86,6 +93,11 @@ object Commands {
         if (t in setOf("встав", "вставити", "вставляй")) return if (s.edit("paste")) "Вставлено з буфера" else noField
         if (t in setOf("надішли", "надіслати", "відправ", "відправити", "відправляй"))
             return if (s.send()) "Надіслано" else "Не знайшов кнопку «Надіслати»"
+
+        if (t in setOf("без голосу", "помовч", "мовчи")) { Jarvis.enabled = false; return "Голос вимкнено" }
+        if (t in setOf("з голосом", "говори", "відповідай голосом")) {
+            Jarvis.enabled = true; Jarvis.speak("Слухаю вас, сер."); return "Голос увімкнено"
+        }
 
         // ---- навігація ----
         when (t) {

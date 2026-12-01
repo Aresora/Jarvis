@@ -27,18 +27,21 @@ class VoiceService : Service(), RecognitionListener {
             .setContentText("Скажи: «напиши …»")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now).build()
         startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        Jarvis.init(applicationContext)
+        Overlay.show(this, this)
+        Jarvis.speak("Джарвіс на зв'язку. Слухаю вас, сер.")
         Thread {
             try {
                 val dir = File(filesDir, "model-uk")
                 if (!File(dir, ".done").exists()) {
-                    Bus.status?.invoke("Розпаковую модель…")
+                    Bus.status("Розпаковую модель…")
                     copyAssets(assets, "model-uk", dir)
                     File(dir, ".done").createNewFile()
                 }
                 model = Model(dir.absolutePath)
                 speech = SpeechService(Recognizer(model, 16000f), 16000f).also { it.startListening(this) }
-                Bus.status?.invoke("Слухаю. Скажи: «напиши привіт кома як справи»")
-            } catch (e: Exception) { Bus.status?.invoke("Помилка: ${e.message}") }
+                Bus.status("Слухаю. Скажи: «напиши привіт кома як справи»")
+            } catch (e: Exception) { Bus.status("Помилка: ${e.message}") }
         }.start()
         return START_NOT_STICKY
     }
@@ -55,16 +58,24 @@ class VoiceService : Service(), RecognitionListener {
     }
 
     private fun handle(json: String) {
-        Commands.handle(listOf(JSONObject(json).optString("text")))
+        if (Jarvis.busy()) return
+        val text = JSONObject(json).optString("text")
+        if (text.isNotEmpty()) Bus.heard(text)
+        Commands.handle(listOf(text))
     }
 
     override fun onResult(h: String?) { h?.let(::handle) }
     override fun onFinalResult(h: String?) { h?.let(::handle) }
-    override fun onPartialResult(h: String?) {}
-    override fun onError(e: Exception?) { Bus.status?.invoke("Помилка: ${e?.message}") }
+    override fun onPartialResult(h: String?) {
+        if (h == null || Jarvis.busy()) return
+        val p = JSONObject(h).optString("partial")
+        if (p.isNotEmpty()) { Bus.heard(p); Bus.level(0.6f) }
+    }
+    override fun onError(e: Exception?) { Bus.status("Помилка: ${e?.message}") }
     override fun onTimeout() {}
 
     override fun onDestroy() {
+        Overlay.hide(this)
         speech?.stop(); speech?.shutdown(); model?.close()
         super.onDestroy()
     }

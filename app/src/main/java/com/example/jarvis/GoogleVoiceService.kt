@@ -31,14 +31,17 @@ class GoogleVoiceService : Service(), RecognitionListener {
         startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         running = true
         errors = 0
-        h.post { begin() }
+        Jarvis.init(applicationContext)
+        Overlay.show(this, this)
+        Jarvis.speak("Джарвіс на зв'язку. Слухаю вас, сер.")
+        h.postDelayed({ begin() }, if (Jarvis.enabled) 2500L else 0L)
         return START_NOT_STICKY
     }
 
     private fun begin() {
         if (!running) return
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            Bus.status?.invoke("На цьому телефоні немає розпізнавання Google. Користуйся режимом Vosk.")
+            Bus.status("На цьому телефоні немає розпізнавання Google. Користуйся режимом Vosk.")
             return
         }
         rec?.destroy()
@@ -53,10 +56,12 @@ class GoogleVoiceService : Service(), RecognitionListener {
 
     private fun listen() {
         if (!running) return
+        if (Jarvis.busy()) { h.postDelayed({ listen() }, 250); return }
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "uk-UA")
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
@@ -67,8 +72,22 @@ class GoogleVoiceService : Service(), RecognitionListener {
 
     override fun onResults(r: Bundle?) {
         errors = 0
-        r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.let { Commands.handle(it) }
+        val list = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+        if (list != null && list.isNotEmpty() && !Jarvis.busy()) {
+            Bus.heard(list[0])
+            Commands.handle(list)
+        }
         h.postDelayed({ listen() }, 50)
+    }
+
+    override fun onPartialResults(p: Bundle?) {
+        if (Jarvis.busy()) return
+        val s = p?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+        if (!s.isNullOrEmpty()) Bus.heard(s)
+    }
+
+    override fun onRmsChanged(v: Float) {
+        if (!Jarvis.busy()) Bus.level(((v + 2f) / 12f).coerceIn(0f, 1f))
     }
 
     override fun onError(e: Int) {
@@ -85,26 +104,25 @@ class GoogleVoiceService : Service(), RecognitionListener {
         }
         if (errors >= 4 || e == 9 || e == 12 || e == 13) {
             running = false
-            Bus.status?.invoke("Google зупинено: $reason")
+            Bus.status("Google зупинено: $reason")
             stopSelf()
         } else {
-            Bus.status?.invoke("Google: $reason, пробую ще раз")
+            Bus.status("Google: $reason, пробую ще раз")
             h.postDelayed({ begin() }, 1200)
         }
     }
 
-    override fun onReadyForSpeech(p: Bundle?) { Bus.status?.invoke("Слухаю (Google)…") }
+    override fun onReadyForSpeech(p: Bundle?) { Bus.status("Слухаю (Google)…") }
     override fun onBeginningOfSpeech() {}
-    override fun onRmsChanged(v: Float) {}
     override fun onBufferReceived(b: ByteArray?) {}
     override fun onEndOfSpeech() {}
-    override fun onPartialResults(p: Bundle?) {}
     override fun onEvent(t: Int, p: Bundle?) {}
 
     override fun onDestroy() {
         running = false
         h.removeCallbacksAndMessages(null)
         rec?.destroy()
+        Overlay.hide(this)
         super.onDestroy()
     }
 }
