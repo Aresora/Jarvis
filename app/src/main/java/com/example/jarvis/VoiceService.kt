@@ -55,7 +55,7 @@ class VoiceService : Service(), RecognitionListener {
     }
 
     private fun handle(json: String) {
-        Commands.handle(JSONObject(json).optString("text"))
+        Commands.handle(listOf(JSONObject(json).optString("text")))
     }
 
     override fun onResult(h: String?) { h?.let(::handle) }

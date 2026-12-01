@@ -4,10 +4,10 @@ import android.app.*
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -26,10 +26,11 @@ class GoogleVoiceService : Service(), RecognitionListener {
             .createNotificationChannel(NotificationChannel(ch, "Jarvis", NotificationManager.IMPORTANCE_LOW))
         val n = Notification.Builder(this, ch)
             .setContentTitle("Jarvis слухає (Google)")
-            .setContentText("Скажи: «напиши …» або «відкрий …»")
+            .setContentText("Скажи команду. Щоб вимкнути: «вимкнися»")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now).build()
         startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         running = true
+        errors = 0
         h.post { begin() }
         return START_NOT_STICKY
     }
@@ -56,6 +57,9 @@ class GoogleVoiceService : Service(), RecognitionListener {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "uk-UA")
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
         }
         rec?.startListening(intent)
@@ -63,20 +67,20 @@ class GoogleVoiceService : Service(), RecognitionListener {
 
     override fun onResults(r: Bundle?) {
         errors = 0
-        r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { Commands.handle(it) }
-        h.postDelayed({ listen() }, 300)
+        r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.let { Commands.handle(it) }
+        h.postDelayed({ listen() }, 50)
     }
 
     override fun onError(e: Int) {
         if (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-            h.postDelayed({ listen() }, 300)  // просто тиша
+            h.postDelayed({ listen() }, 50)
             return
         }
         errors++
         val reason = when (e) {
             12, 13 -> "мова недоступна: перевір інтернет або завантаж українську в налаштуваннях Google"
             9 -> "немає дозволу на мікрофон"
-            2, 1 -> "проблема з мережею, перевір інтернет"
+            1, 2 -> "проблема з мережею, перевір інтернет"
             else -> "код $e"
         }
         if (errors >= 4 || e == 9 || e == 12 || e == 13) {
