@@ -28,7 +28,9 @@ class MainActivity : Activity() {
         ), 1)
         Jarvis.init(applicationContext)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(40, 60, 40, 40) }
-        root.addView(JarvisPanel(this, 200))
+        val panel = JarvisPanel(this, 200)
+        panel.setOnClickListener { Bus.tap?.invoke() }
+        root.addView(panel)
         status = TextView(this).apply { text = "Готово. Налаштуй дозволи (кнопки 1, 3, 4) і натисни Старт."; textSize = 16f; setPadding(0, 24, 0, 24) }
         root.addView(status)
         root.addView(btn("1. Ввімкнути «Спеціальні можливості»") {
@@ -61,6 +63,11 @@ class MainActivity : Activity() {
             val v = !Overlay.enabled(this)
             Overlay.setEnabled(this, v)
             b.text = if (v) "Кільце поверх екрана: увімкнено (діє з наступного Старту)" else "Кільце поверх екрана: вимкнено"
+        })
+        root.addView(btn(if (Overlay.tapMode(this)) "Режим: по дотику до кільця" else "Режим: постійне слухання") { b ->
+            val v = !Overlay.tapMode(this)
+            Overlay.setTapMode(this, v)
+            b.text = (if (v) "Режим: по дотику до кільця" else "Режим: постійне слухання") + " (діє з наступного Старту)"
         })
         root.addView(TextView(this).apply {
             textSize = 14f

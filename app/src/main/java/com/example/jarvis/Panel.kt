@@ -61,18 +61,23 @@ class RingView(ctx: Context) : View(ctx) {
     }
 }
 
-class JarvisPanel(ctx: Context, ringDp: Int) : LinearLayout(ctx) {
+class JarvisPanel(ctx: Context, ringDp: Int, private val showText: Boolean = true) : LinearLayout(ctx) {
     private val ring = RingView(ctx)
     private val heardV = TextView(ctx)
     private val replyV = TextView(ctx)
     private val ui = Handler(Looper.getMainLooper())
-    private val clear = Runnable { heardV.text = ""; replyV.text = "" }
+    private val textOnly = ringDp == 0
 
+    private val clear = Runnable {
+        heardV.text = ""; replyV.text = ""
+        if (textOnly) visibility = GONE
+    }
     private val onLevel: (Float) -> Unit = { v -> ring.pulse(v) }
     private val onHeard: (String) -> Unit = { s ->
         ui.post {
             heardV.text = s
             replyV.text = ""
+            if (textOnly) visibility = VISIBLE
             ui.removeCallbacks(clear)
             ui.postDelayed(clear, 5000)
         }
@@ -80,6 +85,7 @@ class JarvisPanel(ctx: Context, ringDp: Int) : LinearLayout(ctx) {
     private val onReply: (String) -> Unit = { s ->
         ui.post {
             replyV.text = s
+            if (textOnly) visibility = VISIBLE
             ui.removeCallbacks(clear)
             ui.postDelayed(clear, 5000)
         }
@@ -91,16 +97,20 @@ class JarvisPanel(ctx: Context, ringDp: Int) : LinearLayout(ctx) {
         val d = resources.displayMetrics.density
         background = GradientDrawable().apply { setColor(0xCC050B14.toInt()); cornerRadius = 28 * d }
         setPadding((16 * d).toInt(), (8 * d).toInt(), (16 * d).toInt(), (12 * d).toInt())
-        addView(ring, LayoutParams((ringDp * d).toInt(), (ringDp * d).toInt()))
-        heardV.apply { setTextColor(Color.WHITE); textSize = 17f; gravity = Gravity.CENTER; maxLines = 3; maxWidth = (300 * d).toInt() }
-        replyV.apply { setTextColor(0xFF00E5FF.toInt()); textSize = 15f; gravity = Gravity.CENTER; maxLines = 3; maxWidth = (300 * d).toInt() }
-        addView(heardV, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-        addView(replyV, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        if (ringDp > 0) addView(ring, LayoutParams((ringDp * d).toInt(), (ringDp * d).toInt()))
+        if (showText) {
+            heardV.apply { setTextColor(Color.WHITE); textSize = 17f; gravity = Gravity.CENTER; maxLines = 3; maxWidth = (300 * d).toInt() }
+            replyV.apply { setTextColor(0xFF00E5FF.toInt()); textSize = 15f; gravity = Gravity.CENTER; maxLines = 3; maxWidth = (300 * d).toInt() }
+            addView(heardV, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+            addView(replyV, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        }
+        if (textOnly) visibility = GONE
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        Bus.levelL.add(onLevel); Bus.heardL.add(onHeard); Bus.replyL.add(onReply)
+        Bus.levelL.add(onLevel)
+        if (showText) { Bus.heardL.add(onHeard); Bus.replyL.add(onReply) }
     }
 
     override fun onDetachedFromWindow() {

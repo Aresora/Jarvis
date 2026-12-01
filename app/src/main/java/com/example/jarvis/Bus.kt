@@ -4,6 +4,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 object Bus {
     @Volatile var svc: InsertService? = null
+    @Volatile var tap: (() -> Unit)? = null
     val statusL = CopyOnWriteArrayList<(String) -> Unit>()
     val levelL = CopyOnWriteArrayList<(Float) -> Unit>()
     val heardL = CopyOnWriteArrayList<(String) -> Unit>()

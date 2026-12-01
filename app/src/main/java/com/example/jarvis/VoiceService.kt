@@ -28,7 +28,7 @@ class VoiceService : Service(), RecognitionListener {
             .setSmallIcon(android.R.drawable.ic_btn_speak_now).build()
         startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         Jarvis.init(applicationContext)
-        Overlay.show(this, this)
+        Overlay.show(this, this, false)
         Jarvis.speak("Джарвіс на зв'язку. Слухаю вас, сер.")
         Thread {
             try {
