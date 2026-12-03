@@ -13,12 +13,47 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Download Vosk Ukrainian model
+
+      # Модель Whisper кладемо в окремий реліз один раз; застосунок сам завантажує її при першому запуску
+      - name: Whisper model release (once)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          curl -L -o model.zip https://alphacephei.com/vosk/models/vosk-model-small-uk-v3-small.zip
-          unzip -q model.zip
-          mkdir -p app/src/main/assets
-          mv vosk-model-small-uk-v3-small app/src/main/assets/model-uk
+          set -e
+          if gh release view whisper-model >/dev/null 2>&1; then echo "model release exists"; exit 0; fi
+          curl -L -o w.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-small.tar.bz2
+          tar xjf w.tar.bz2
+          DIR=$(ls -d sherpa-onnx-whisper-small*/ | head -1)
+          ENC=$(ls ${DIR}*encoder*int8*.onnx | head -1)
+          DEC=$(ls ${DIR}*decoder*int8*.onnx | head -1)
+          TOK=$(ls ${DIR}*tokens.txt | head -1)
+          mkdir wm
+          cp "$ENC" wm/encoder.int8.onnx
+          cp "$DEC" wm/decoder.int8.onnx
+          cp "$TOK" wm/tokens.txt
+          ls -la wm
+          gh release create whisper-model wm/* --title "Whisper model" --notes "Model files for the app. Do not delete." --latest=false
+
+      - name: sherpa-onnx native libs and Kotlin API
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG=$(gh release view -R k2-fsa/sherpa-onnx --json tagName -q .tagName)
+          echo "sherpa-onnx $TAG"
+          curl -L -o sherpa.tar.bz2 "https://github.com/k2-fsa/sherpa-onnx/releases/download/$TAG/sherpa-onnx-$TAG-android.tar.bz2"
+          mkdir sherpa-libs
+          tar xjf sherpa.tar.bz2 -C sherpa-libs
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          cp $(find sherpa-libs -path '*arm64-v8a*' -name '*.so') app/src/main/jniLibs/arm64-v8a/
+          ls -la app/src/main/jniLibs/arm64-v8a
+          git clone --depth 1 --branch "$TAG" https://github.com/k2-fsa/sherpa-onnx sherpa-src
+          K=sherpa-src/sherpa-onnx/kotlin-api
+          if [ ! -d "$K" ]; then K=$(dirname $(find sherpa-src -name OfflineRecognizer.kt | head -1)); fi
+          echo "kotlin api dir: $K"
+          mkdir -p app/src/main/java/com/k2fsa/sherpa/onnx
+          cp $K/*.kt app/src/main/java/com/k2fsa/sherpa/onnx/
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7

@@ -43,15 +43,15 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
         })
         root.addView(btn("2. Старт (Google, краще розуміє)") {
-            stopService(Intent(this, VoiceService::class.java))
+            stopService(Intent(this, WhisperService::class.java))
             startForegroundService(Intent(this, GoogleVoiceService::class.java))
         })
-        root.addView(btn("2. Старт (Vosk, офлайн)") {
+        root.addView(btn("2. Старт (Whisper, найточніший, офлайн)") {
             stopService(Intent(this, GoogleVoiceService::class.java))
-            startForegroundService(Intent(this, VoiceService::class.java))
+            startForegroundService(Intent(this, WhisperService::class.java))
         })
         root.addView(btn("Стоп") {
-            stopService(Intent(this, VoiceService::class.java))
+            stopService(Intent(this, WhisperService::class.java))
             stopService(Intent(this, GoogleVoiceService::class.java))
             status.text = "Зупинено"
         })

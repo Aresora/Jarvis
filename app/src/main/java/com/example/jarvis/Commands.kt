@@ -115,6 +115,7 @@ object Commands {
             "вимкнися", "відключись", "стоп прослуховування", "закінчити прослуховування" -> {
                 s.stopService(Intent(s, VoiceService::class.java))
                 s.stopService(Intent(s, GoogleVoiceService::class.java))
+                s.stopService(Intent(s, WhisperService::class.java))
                 return "Прослуховування вимкнено"
             }
         }
