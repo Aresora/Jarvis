@@ -20,7 +20,7 @@ object Overlay {
     // touchable = кільце реагує на дотик (режим «торкнись і говори»)
     fun show(ctx: Context, who: Any, touchable: Boolean) {
         owner = who
-        if (ringP != null) return
+        removeAll()
         val app = ctx.applicationContext
         if (!Settings.canDrawOverlays(app) || !enabled(app)) return
         val d = app.resources.displayMetrics.density
@@ -50,6 +50,10 @@ object Overlay {
     fun hide(who: Any) {
         if (owner !== who) return
         owner = null
+        removeAll()
+    }
+
+    private fun removeAll() {
         for (p in listOf(ringP, textP)) {
             if (p == null) continue
             try { p.context.getSystemService(WindowManager::class.java).removeView(p) } catch (e: Exception) { }

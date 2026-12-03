@@ -158,7 +158,7 @@ class GoogleVoiceService : Service(), RecognitionListener {
         running = false
         h.removeCallbacksAndMessages(null)
         rec?.destroy()
-        Bus.tap = null
+        if (Bus.tap === tapAction) Bus.tap = null
         Overlay.hide(this)
         super.onDestroy()
     }

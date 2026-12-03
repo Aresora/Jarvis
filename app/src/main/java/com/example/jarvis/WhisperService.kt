@@ -186,7 +186,7 @@ class WhisperService : Service() {
 
     override fun onDestroy() {
         running = false
-        Bus.tap = null
+        if (Bus.tap === tapAction) Bus.tap = null
         Overlay.hide(this)
         try { rec?.release() } catch (e: Throwable) { }
         super.onDestroy()
